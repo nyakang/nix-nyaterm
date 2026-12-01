@@ -22,6 +22,7 @@
   xdg-utils,
   cacert,
   openssl,
+  udev,
   nyaterm-src,
   githubGistClientId ? null,
 }:
@@ -129,6 +130,10 @@ rustPlatform.buildRustPackage {
     # FTP/FTPS support (added in 2.0.7) goes through `suppaftp`'s native-tls
     # feature, which is openssl-sys. Upstream's CI installs libssl-dev for it.
     openssl
+    # Hardware security keys (added in 2.0.9) go through `authenticator`, whose
+    # `libudev-sys` build script probes pkg-config for `libudev.pc`. `udev` is the
+    # systemd libs build that ships it; nothing else in the graph pulls it in.
+    udev
   ]
   ++ lib.optional hasAndroidHelper androidFfmpeg;
 
