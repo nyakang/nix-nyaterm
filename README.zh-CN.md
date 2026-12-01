@@ -18,7 +18,7 @@ nix run github:nyakang/nix-nyaterm
 nix profile add github:nyakang/nix-nyaterm
 ```
 
-软件包支持 `x86_64-linux` 和 `aarch64-linux`，并随应用一起安装它启动的 helper 进程（`nyaterm-mcp`、`nyaterm-rdp-helper`、`nyaterm-vnc-helper`，以及自 2.0.5 起的 `nyaterm-android-helper`），以及桌面入口、图标和 `nyaterm://`、`ssh://`、`telnet://` 协议处理器。
+软件包支持 `x86_64-linux` 和 `aarch64-linux`，并随应用一起安装它启动的 helper 进程、桌面入口、图标和 `nyaterm://`、`ssh://`、`telnet://` 协议处理器。2.0.8 及以前的 helper 是 `nyaterm-mcp`、`nyaterm-rdp-helper`、`nyaterm-vnc-helper`，以及自 2.0.5 起的 `nyaterm-android-helper`；2.0.9 把 RDP、VNC 与 Android 组件改为独立发布、由 Plugins 界面在运行时安装，因此包内只带 `nyaterm` 和 `nyaterm-mcp`。
 
 NyaTerm 2.x 是纯 Rust 编写的 GPUI 应用：UI 资源与翻译目录在编译期嵌入二进制，因此软件包不再有独立的前端或 sidecar 输出。所有二进制都放在 `$out/bin` 下，因为应用会在自身可执行文件所在目录查找 helper。
 
@@ -53,6 +53,26 @@ home.packages = [ pkgs.nyaterm ];
 ```nix
 pkgs.nyaterm.override { githubGistClientId = "your_client_id"; }
 ```
+
+## 原生组件（RDP、VNC、SPICE、Android）
+
+v2.0.8 及以前，这些 helper 是 cargo 的 default members，由本包编译并随包发布。从
+v2.0.9 起改为独立发布：安装插件时 NyaTerm 会从 `downloads.nyaterm.app` 下载签名组件，
+存放在自己的用户数据目录。这些组件是预编译的 glibc 二进制，解释器为
+`/lib64/ld-linux-x86-64.so.2`，而原版 NixOS 没有这个路径，因此在启用下面的选项前，
+远程桌面或 Android 会话会启动失败：
+
+```nix
+programs.nix-ld.enable = true;
+```
+
+启用后组件可原样运行；SPICE 也不需要额外配置，它自带客户端与 GStreamer 库，从组件
+目录加载而不是从系统加载。
+
+若要改用自行构建的 helper，把 `NYATERM_VNC_HELPER`、`NYATERM_RDP_HELPER`、
+`NYATERM_SPICE_HELPER` 或 `NYATERM_ANDROID_HELPER` 指向对应可执行文件即可。该覆盖
+优先于任何已安装组件，并跳过组件签名校验，因此用 wrapper 设置它们是把 NyaTerm 指向
+Nix 编译产物的方式。
 
 ## 开发环境
 
@@ -90,8 +110,8 @@ nix develop
 这套最小配置无法通过上游的 `make check`：该目标还会构建 `alltools` 工具与示例程序，
 而它们链接的 libavdevice、libavfilter、libswresample 在此配置下并未构建，因此 FFmpeg
 derivation 设置 `doCheck = false`；实际产物的完整性由 `flake.nix` 中的输出检查保证。
-动态库由 Nix 的运行时依赖闭包保留，输出检查也会要求 Android helper 与其他 helper
-一同存在。
+动态库由 Nix 的运行时依赖闭包保留，输出检查也只在源码仍构建 Android helper 时才
+要求它存在。
 
 引用为 commit 时每周任务并非空转：独立的 `verify-pin` 任务会在两个架构上构建本次运行所属分支的引用，因此 revision 失效或依赖无法编译都会在同一周内让该次运行失败。引用未变动时这只是缓存命中。
 
@@ -99,7 +119,7 @@ derivation 设置 `doCheck = false`；实际产物的完整性由 `flake.nix` �
 
 升级时会更新源码引用、`flake.lock` 和 vendored 依赖的 `cargoHash`。版本号取自上游 workspace `Cargo.toml`，依赖图直接来自上游 `Cargo.lock`，两者都不需要复制进本仓库。有三点需要注意：
 
-- 该引用必须能构建整个默认 workspace：`crates/nyaterm-app` 产出 `nyaterm`，而 `nyaterm-android-helper`、`nyaterm-mcp`、`nyaterm-rdp-helper`、`nyaterm-vnc-helper` 必须继续是 cargo 的 default members。`nyaterm-android-helper` 自 v2.0.5 起加入，也是从那时起 `nix/package.nix` 中的 FFmpeg 路径才首次真正被构建。不再构建这些 helper 的版本无法打包。
+- 该引用必须能构建整个默认 workspace：`crates/nyaterm-app` 产出 `nyaterm`，`crates/nyaterm-mcp` 产出 `nyaterm-mcp`；只要某个版本仍在源码里附带 helper，`nyaterm-rdp-helper`、`nyaterm-vnc-helper`（以及自 v2.0.5 起的 `nyaterm-android-helper`）就必须继续是 cargo 的 default members。v2.0.9 把这三者全部移出，改为独立发布、由 Plugins 安装的组件，因此 `flake.nix` 的输出检查只在该 crate 仍存在于所引用源码时才要求对应 helper；它们在 NixOS 上如何补上，见上文「原生组件」一节。`nyaterm-android-helper` 也是 `nix/package.nix` 中 FFmpeg 路径首次真正被构建的原因。
 - `v2.0.0-preview.*` 预发布标签会被跳过。跨 major 版本线是有意为之：更新脚本不会跨越 major，v3 这类重写需要先手工修改引用并调整 `nix/package.nix`。
 - `v2.0.0` 早于让二进制读取 `NYATERM_PACKAGE_MANAGER` 的改动。正因为如此，引用曾有一个发布周期是携带该改动的 `main` commit 而非 tag；从 `v2.0.1` 起各版本都包含该改动，因此引用重新是普通的 Release Tag。
 

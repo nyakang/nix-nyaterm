@@ -13,7 +13,7 @@
     #     github:nyakang/nyaterm/main --no-write-lock-file
     #   nix build .#nyaterm --override-input nyaterm-src path:/path/to/nyaterm
     nyaterm-src = {
-      url = "github:nyakang/nyaterm/v2.0.8";
+      url = "github:nyakang/nyaterm/v2.0.9";
       flake = false;
     };
   };
@@ -83,8 +83,6 @@
           requiredPaths = [
             "bin/nyaterm"
             "bin/nyaterm-mcp"
-            "bin/nyaterm-rdp-helper"
-            "bin/nyaterm-vnc-helper"
             "share/applications/nyaterm.desktop"
             "share/icons/hicolor/32x32/apps/nyaterm.png"
             "share/icons/hicolor/64x64/apps/nyaterm.png"
@@ -92,6 +90,12 @@
             "share/icons/hicolor/256x256/apps/nyaterm.png"
             "share/icons/hicolor/512x512/apps/nyaterm.png"
           ]
+          # Up to 2.0.8 the RDP and VNC helpers were workspace crates shipped in
+          # $out/bin. 2.0.9 moved them to the separately released
+          # `nyaterm-plugins` components that the Plugins UI installs at runtime,
+          # so demand them only while the crates are still in the pinned source.
+          ++ lib.optional (builtins.pathExists "${nyaterm-src}/crates/nyaterm-rdp-helper/Cargo.toml") "bin/nyaterm-rdp-helper"
+          ++ lib.optional (builtins.pathExists "${nyaterm-src}/crates/nyaterm-vnc-helper/Cargo.toml") "bin/nyaterm-vnc-helper"
           ++ lib.optional (builtins.pathExists "${nyaterm-src}/crates/nyaterm-android-helper/Cargo.toml") "bin/nyaterm-android-helper";
         in
         {
