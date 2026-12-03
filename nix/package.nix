@@ -22,6 +22,7 @@
   xdg-utils,
   cacert,
   openssl,
+  udev,
   nyaterm-src,
   githubGistClientId ? null,
 }:
@@ -95,7 +96,7 @@ rustPlatform.buildRustPackage {
   # dependencies (gpui, russh, IronRDP, ...) whose trees have no checksum in the
   # lock file, so the vendored sources are fetched as one fixed-output
   # derivation. scripts/update-upstream.sh adopts the hash Nix reports.
-  cargoHash = "sha256-QHME56D2HHt5s2nd23rTQb/AGyddmkfDFMvPEOY+MG0=";
+  cargoHash = "sha256-AoLKVBQMnCjeNp/kXO4SJrRBaUbhOiqj8JyJrnBZu3c=";
 
   nativeBuildInputs = [
     pkg-config
@@ -129,6 +130,10 @@ rustPlatform.buildRustPackage {
     # FTP/FTPS support (added in 2.0.7) goes through `suppaftp`'s native-tls
     # feature, which is openssl-sys. Upstream's CI installs libssl-dev for it.
     openssl
+    # Hardware security keys (added in 2.0.9) go through `authenticator`, whose
+    # `libudev-sys` build script probes pkg-config for `libudev.pc`. `udev` is the
+    # systemd libs build that ships it; nothing else in the graph pulls it in.
+    udev
   ]
   ++ lib.optional hasAndroidHelper androidFfmpeg;
 

@@ -18,7 +18,7 @@ Install into the current user's profile:
 nix profile add github:nyakang/nix-nyaterm
 ```
 
-The package supports `x86_64-linux` and `aarch64-linux`. It ships the application together with the helper processes it spawns (`nyaterm-mcp`, `nyaterm-rdp-helper`, `nyaterm-vnc-helper`, and `nyaterm-android-helper` from 2.0.5), a desktop entry, icons, and handlers for `nyaterm://`, `ssh://`, and `telnet://`.
+The package supports `x86_64-linux` and `aarch64-linux`. It ships the application together with the helper processes it spawns, a desktop entry, icons, and handlers for `nyaterm://`, `ssh://`, and `telnet://`. Through 2.0.8 those helpers are `nyaterm-mcp`, `nyaterm-rdp-helper`, `nyaterm-vnc-helper`, and `nyaterm-android-helper` (from 2.0.5); 2.0.9 releases the RDP, VNC and Android components separately, installing them from Plugins at runtime, so the package then carries `nyaterm` and `nyaterm-mcp` only.
 
 NyaTerm 2.x is a pure-Rust GPUI application: the UI assets and translation catalogs are embedded in the binary, so the package has no separate frontend or sidecar outputs. All the binaries live in `$out/bin` because the application resolves its helpers next to its own executable.
 
@@ -54,6 +54,29 @@ To enable GitHub Gist Device Flow, pass the public OAuth Client ID while overrid
 pkgs.nyaterm.override { githubGistClientId = "your_client_id"; }
 ```
 
+## Native components (RDP, VNC, SPICE, Android)
+
+Up to v2.0.8 the helper binaries were cargo default members, so this package built
+and shipped them. From v2.0.9 they are released separately: NyaTerm downloads a
+signed component from `downloads.nyaterm.app` when a plugin is installed and keeps
+it in its user data directory. Those components are prebuilt glibc binaries whose
+interpreter is `/lib64/ld-linux-x86-64.so.2`, which stock NixOS does not provide, so
+a remote-desktop or Android session fails to start until that loader exists:
+
+```nix
+programs.nix-ld.enable = true;
+```
+
+With that enabled the components run unmodified, and nothing else is needed for
+SPICE either: it ships its own client and GStreamer libraries and loads them from
+the component directory rather than from the system.
+
+To use helpers you built yourself instead, set `NYATERM_VNC_HELPER`,
+`NYATERM_RDP_HELPER`, `NYATERM_SPICE_HELPER`, or `NYATERM_ANDROID_HELPER` to the
+executable. An override is taken ahead of any installed component and skips the
+component signature check, so a wrapper is the way to point NyaTerm at helpers Nix
+compiled.
+
 ## Development shell
 
 Clone this repository and enter its development shell to get the Rust toolchain plus the GPUI, GTK, Wayland/X11, and font dependencies:
@@ -86,7 +109,7 @@ upstream repository secret named `NIX_UPDATE_TOKEN` with **Actions: write** on
 `workflow_dispatch` remain available as fallbacks. The updater follows the latest
 stable release in its supported major line; it does not merge the resulting PR.
 
-For source revisions containing `nyaterm-android-helper` (v2.0.5 and newer), the package supplies FFmpeg 8 libraries and the bindgen build hook. FFmpeg enables only H.264 decoding/parsing and pixel scaling, with network, GPL components and external codecs disabled. That minimal configuration cannot run upstream's `make check`, which also builds the `alltools` programs and the examples against libraries this configuration does not build, so the FFmpeg derivation sets `doCheck = false`; the package-level output check in `flake.nix` covers what is actually shipped. FFmpeg's shared libraries remain in the Nix runtime closure, and the output check requires the Android helper alongside the existing helpers.
+For source revisions containing `nyaterm-android-helper` (v2.0.5 and newer), the package supplies FFmpeg 8 libraries and the bindgen build hook. FFmpeg enables only H.264 decoding/parsing and pixel scaling, with network, GPL components and external codecs disabled. That minimal configuration cannot run upstream's `make check`, which also builds the `alltools` programs and the examples against libraries this configuration does not build, so the FFmpeg derivation sets `doCheck = false`; the package-level output check in `flake.nix` covers what is actually shipped. FFmpeg's shared libraries remain in the Nix runtime closure, and the output check demands the Android helper for the releases that still build it.
 
 The weekly run is not idle while the pin is a commit: a separate `verify-pin` job builds, on both architectures, the pin of the branch the run comes from, so an unreachable revision or a dependency that no longer compiles fails the run in the same week. It is a cache hit whenever the pin has not moved.
 
@@ -94,7 +117,7 @@ The weekly run is not idle while the pin is a commit: a separate `verify-pin` jo
 
 The source pin, `flake.lock`, and the vendored `cargoHash` change on a release bump. The package version comes from the workspace `Cargo.toml`, and the dependency graph comes from the upstream `Cargo.lock`, so neither is copied into this repository. Three caveats worth knowing:
 
-- The pin must build the whole default workspace: `crates/nyaterm-app` produces `nyaterm`, and the `nyaterm-android-helper`, `nyaterm-mcp`, `nyaterm-rdp-helper` and `nyaterm-vnc-helper` helper crates must stay cargo default members. `nyaterm-android-helper` joined them in v2.0.5, which is what first builds the FFmpeg-backed path in `nix/package.nix`. A revision that stops building the other helpers cannot be packaged.
+- The pin must build the whole default workspace: `crates/nyaterm-app` produces `nyaterm` and `crates/nyaterm-mcp` produces `nyaterm-mcp`. The in-tree helper crates -- `nyaterm-rdp-helper`, `nyaterm-vnc-helper`, and `nyaterm-android-helper` from v2.0.5 -- must stay cargo default members for as long as the release ships them; v2.0.9 moves all three to separately released components installed from Plugins at runtime, which is why the output check in `flake.nix` demands a helper only while its crate is in the pinned source; [Native components](#native-components-rdp-vnc-spice-android) covers what replaces them on NixOS. `nyaterm-android-helper` is also what first builds the FFmpeg-backed path in `nix/package.nix`.
 - `v2.0.0-preview.*` tags are skipped as pre-releases. Moving between major lines is deliberate: the updater never crosses one, so a v3 rewrite would need the pin moved by hand with `nix/package.nix` adapted first.
 - Tag `v2.0.0` predates the change that makes the binary honor `NYATERM_PACKAGE_MANAGER`. That is why the pin spent one release cycle as the `main` commit carrying it instead of the tag; `v2.0.1` and later releases contain it, so the pin is a plain release tag again.
 
