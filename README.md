@@ -18,11 +18,11 @@ Install into the current user's profile:
 nix profile add github:nyakang/nix-nyaterm
 ```
 
-The package supports `x86_64-linux` and `aarch64-linux`. It ships the application together with the helper processes it spawns (`nyaterm-mcp`, `nyaterm-rdp-helper`, `nyaterm-vnc-helper`, and `nyaterm-android-helper` from 2.0.5), a desktop entry, icons, and handlers for `nyaterm://`, `ssh://`, and `telnet://`.
+The package supports `x86_64-linux` and `aarch64-linux`. It ships the application and the MCP server it spawns (`nyaterm` and `nyaterm-mcp`), a desktop entry, icons, and handlers for `nyaterm://`, `ssh://`, `mosh://`, `et://`, and `telnet://`. The native protocol components - RDP, VNC, SPICE, Android, X11 and browser - are released separately since 2.1.0 and are installed from the application's own Plugins UI instead of this package.
 
-NyaTerm 2.x is a pure-Rust GPUI application: the UI assets and translation catalogs are embedded in the binary, so the package has no separate frontend or sidecar outputs. All the binaries live in `$out/bin` because the application resolves its helpers next to its own executable.
+NyaTerm 2.x is a pure-Rust GPUI application: the UI assets and translation catalogs are embedded in the binary, so the package has no separate frontend or sidecar outputs. Both binaries live in `$out/bin` because the application resolves `nyaterm-mcp` next to its own executable.
 
-The build links OpenSSL, which FTP/FTPS support pulls in through `suppaftp`'s `native-tls` feature.
+The build links OpenSSL, which FTP/FTPS support pulls in through `suppaftp`'s `native-tls` feature, and libudev, which the FIDO2/security-key support added in 2.1.0 pulls in through `authenticator`'s `libudev-sys`.
 
 The build bakes `NYATERM_PACKAGE_MANAGER=nix` into the binary, which makes Nix the owner of the update channel: the in-app updater hides its update entry, the tray menu drops the update action, and the About dialog reports the package manager.
 
@@ -86,7 +86,7 @@ upstream repository secret named `NIX_UPDATE_TOKEN` with **Actions: write** on
 `workflow_dispatch` remain available as fallbacks. The updater follows the latest
 stable release in its supported major line; it does not merge the resulting PR.
 
-For source revisions containing `nyaterm-android-helper` (v2.0.5 and newer), the package supplies FFmpeg 8 libraries and the bindgen build hook. FFmpeg enables only H.264 decoding/parsing and pixel scaling, with network, GPL components and external codecs disabled. That minimal configuration cannot run upstream's `make check`, which also builds the `alltools` programs and the examples against libraries this configuration does not build, so the FFmpeg derivation sets `doCheck = false`; the package-level output check in `flake.nix` covers what is actually shipped. FFmpeg's shared libraries remain in the Nix runtime closure, and the output check requires the Android helper alongside the existing helpers.
+Since 2.1.0 the native protocol helpers are no longer part of the application workspace. Upstream builds and signs them in the separate `nyakang/nyaterm-plugins` repository and publishes them as native components, which the application downloads from its Plugins UI into its own data directory. Upstream's own Linux packages ship the application and MCP only, and so does this one: `nix/package.nix` no longer needs FFmpeg, an Android helper or the bindgen build hook. The components are upstream-built Linux binaries, so on NixOS a component that fails to start is usually failing to resolve its dynamic dependencies; `programs.nix-ld` is the general fix for that, and it is not something this package can pre-empt.
 
 The weekly run is not idle while the pin is a commit: a separate `verify-pin` job builds, on both architectures, the pin of the branch the run comes from, so an unreachable revision or a dependency that no longer compiles fails the run in the same week. It is a cache hit whenever the pin has not moved.
 
@@ -94,7 +94,7 @@ The weekly run is not idle while the pin is a commit: a separate `verify-pin` jo
 
 The source pin, `flake.lock`, and the vendored `cargoHash` change on a release bump. The package version comes from the workspace `Cargo.toml`, and the dependency graph comes from the upstream `Cargo.lock`, so neither is copied into this repository. Three caveats worth knowing:
 
-- The pin must build the whole default workspace: `crates/nyaterm-app` produces `nyaterm`, and the `nyaterm-android-helper`, `nyaterm-mcp`, `nyaterm-rdp-helper` and `nyaterm-vnc-helper` helper crates must stay cargo default members. `nyaterm-android-helper` joined them in v2.0.5, which is what first builds the FFmpeg-backed path in `nix/package.nix`. A revision that stops building the other helpers cannot be packaged.
+- The pin must build cargo's default members: `crates/nyaterm-app` produces `nyaterm` and `nyaterm-mcp` produces `nyaterm-mcp`. Since 2.1.0 the native protocol helpers are no longer workspace members - they are built, signed and published as native components from `nyakang/nyaterm-plugins` - so `nix/package.nix` supplies no FFmpeg, Android or bindgen inputs any more. A revision that stops building either default member cannot be packaged.
 - `v2.0.0-preview.*` tags are skipped as pre-releases. Moving between major lines is deliberate: the updater never crosses one, so a v3 rewrite would need the pin moved by hand with `nix/package.nix` adapted first.
 - Tag `v2.0.0` predates the change that makes the binary honor `NYATERM_PACKAGE_MANAGER`. That is why the pin spent one release cycle as the `main` commit carrying it instead of the tag; `v2.0.1` and later releases contain it, so the pin is a plain release tag again.
 

@@ -6,7 +6,6 @@
   copyDesktopItems,
   makeDesktopItem,
   cmake,
-  ffmpeg_8,
   gtk3,
   glib,
   dbus,
@@ -22,49 +21,26 @@
   xdg-utils,
   cacert,
   openssl,
+  udev,
   nyaterm-src,
   githubGistClientId ? null,
 }:
 
 # NyaTerm 2.x is a pure-Rust GPUI application: one Cargo workspace builds the
-# application and the helper processes it spawns, and every frontend asset is
-# embedded by `rust-embed` at compile time. There is no pnpm/Node build step and
-# no separate sidecar crate to package.
+# application and its MCP server, and every frontend asset is embedded by
+# `rust-embed` at compile time. There is no pnpm/Node build step.
+#
+# Since 2.1.0 the native protocol helpers (RDP, VNC, SPICE, Android, X11,
+# browser) are no longer workspace members: upstream builds and signs them in
+# the separate `nyakang/nyaterm-plugins` repository and publishes them as native
+# components, which the application installs from its Plugins UI into its own
+# data directory. This package therefore ships the same two binaries as
+# upstream's official Linux packages (see `scripts/release/package_native.py`,
+# "Only MCP is part of the base application") and leaves component installation
+# to the application.
 let
   cargoToml = builtins.fromTOML (builtins.readFile "${nyaterm-src}/Cargo.toml");
   version = cargoToml.workspace.package.version;
-  hasAndroidHelper = lib.elem "crates/nyaterm-android-helper" cargoToml.workspace.default-members;
-  # Match the helper's H.264-only decoder surface. ffmpeg-next 8.x requires
-  # libavformat headers even though no demuxers or protocols are used.
-  androidFfmpeg =
-    (ffmpeg_8.override {
-      withHeadlessDeps = false;
-      withSmallDeps = false;
-      withFullDeps = false;
-      withGPL = false;
-      withVersion3 = false;
-      buildAvcodec = true;
-      buildAvformat = true;
-      buildAvutil = true;
-      buildSwscale = true;
-    }).overrideAttrs
-      (old: {
-        configureFlags = old.configureFlags ++ [
-          "--disable-autodetect"
-          "--disable-everything"
-          "--enable-decoder=h264"
-          "--enable-parser=h264"
-        ];
-        # Upstream's `check` target assumes a full build: `make check` also
-        # builds `alltools` and the example programs, and those link against
-        # libavdevice, libavfilter and libswresample, which this minimal
-        # configuration does not build. `libavutil`'s own test programs are
-        # gated on CONFIG_PIXELUTILS, which `--disable-everything` turns off,
-        # so the suite fails before it can test anything either way. The
-        # package-level check in flake.nix verifies the shared libraries and the
-        # helper binary that actually get used.
-        doCheck = false;
-      });
   src = lib.cleanSourceWith {
     src = nyaterm-src;
     filter =
@@ -95,7 +71,7 @@ rustPlatform.buildRustPackage {
   # dependencies (gpui, russh, IronRDP, ...) whose trees have no checksum in the
   # lock file, so the vendored sources are fetched as one fixed-output
   # derivation. scripts/update-upstream.sh adopts the hash Nix reports.
-  cargoHash = "sha256-QHME56D2HHt5s2nd23rTQb/AGyddmkfDFMvPEOY+MG0=";
+  cargoHash = "sha256-pOGJdOcezljhAzKHkbEDdPvQU9HE4YX6hskMzzWLlTo=";
 
   nativeBuildInputs = [
     pkg-config
@@ -104,8 +80,7 @@ rustPlatform.buildRustPackage {
     # aws-lc-sys configures its C build with CMake. Only the CMake *tool* is
     # wanted here: cargo owns the configure and build phases.
     cmake
-  ]
-  ++ lib.optional hasAndroidHelper rustPlatform.bindgenHook;
+  ];
 
   dontUseCmakeConfigure = true;
 
@@ -129,8 +104,11 @@ rustPlatform.buildRustPackage {
     # FTP/FTPS support (added in 2.0.7) goes through `suppaftp`'s native-tls
     # feature, which is openssl-sys. Upstream's CI installs libssl-dev for it.
     openssl
-  ]
-  ++ lib.optional hasAndroidHelper androidFfmpeg;
+    # Security-key (FIDO2) support added in 2.1.0 pulls in `authenticator`,
+    # whose libudev-sys build script probes `libudev.pc`. Upstream's manual
+    # build instructions list libudev-dev alongside the other -dev packages.
+    udev
+  ];
 
   # Baked into `nyaterm_core::packaging` at compile time: the Nix package owns
   # the update channel, so the application hides its in-app updater and reports
@@ -147,15 +125,27 @@ rustPlatform.buildRustPackage {
       exec = "nyaterm %U";
       icon = "nyaterm";
       categories = [
-        "System"
+        "Network"
         "TerminalEmulator"
       ];
+      # The application sets its X11 WM_CLASS class to `NyaTerm` and its
+      # instance to the desktop id (`crates/nyaterm-desktop/src/platform/linux.rs`);
+      # StartupWMClass is matched against the class, not the instance.
+      startupWMClass = "NyaTerm";
+      # `startupNotify` matters for the deep links below: the window takes a
+      # moment to appear, so the launcher needs to know the process it started
+      # is the one that will map a window.
+      startupNotify = true;
+      # 2.1.0 adds Eternal Terminal and Mosh sessions, and the activation parser
+      # claims `et://` and `mosh://` URLs alongside `ssh://` and `telnet://`
+      # (`crates/nyaterm-core/src/activation/deep_link.rs`).
       mimeTypes = [
         "x-scheme-handler/nyaterm"
         "x-scheme-handler/ssh"
+        "x-scheme-handler/mosh"
+        "x-scheme-handler/et"
         "x-scheme-handler/telnet"
       ];
-      startupWMClass = "nyaterm";
     })
   ];
 
