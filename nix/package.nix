@@ -149,9 +149,9 @@ rustPlatform.buildRustPackage {
     })
   ];
 
-  # `nyaterm` spawns its MCP, RDP, VNC and Android helpers from its own directory,
-  # so all helper binaries must stay in $out/bin. Nix retains the Android
-  # helper's FFmpeg runtime libraries through its ELF RPATH.
+  # The application embeds its assets at compile time, so the OS icon theme needs
+  # these files installed separately. Mirrors `scripts/release/linux_icons.py` in
+  # the upstream tree, which installs the same five sizes into hicolor.
   postInstall = ''
     install -Dm 644 ${icons}/32x32.png $out/share/icons/hicolor/32x32/apps/nyaterm.png
     install -Dm 644 ${icons}/64x64.png $out/share/icons/hicolor/64x64/apps/nyaterm.png

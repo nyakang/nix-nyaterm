@@ -73,7 +73,7 @@ nix develop
 ./scripts/update-upstream.sh --commit # 更新并提交（受管理文件需无未提交修改）
 ```
 
-它会将引用推进到本包所属版本线最新的稳定版 `vX.Y.Z`（本仓库对应 `v2`，即只更新到 `v2.x.y`），并跳过 preview、beta 等预发布标签；其他版本线上的引用会被直接拒绝，而不是被改写；随后刷新 `flake.lock`，逐个采纳 Nix 报告的 vendored 依赖 hash，直到构建通过。若因其他原因构建失败，会原样报错，不会用改 hash 的方式掩盖问题。最后它会构建 `.#checks.<system>.nyaterm`，断言包内文件是否齐全，缺失 helper 或图标的版本会直接失败，不会进入 PR。
+它会将引用推进到本包所属版本线最新的稳定版 `vX.Y.Z`（本仓库对应 `v2`，即只更新到 `v2.x.y`），并跳过 preview、beta 等预发布标签；其他版本线上的引用会被直接拒绝，而不是被改写；随后刷新 `flake.lock`，逐个采纳 Nix 报告的 vendored 依赖 hash，直到构建通过。若因其他原因构建失败，会原样报错，不会用改 hash 的方式掩盖问题。最后它会构建 `.#checks.<system>.nyaterm`，断言包内文件是否齐全，缺失所发布的二进制或图标的版本会直接失败，不会进入 PR。
 
 除 Release Tag 外，只接受完整 commit SHA 这一种引用形式：当 `main` 上有尚未进入任何稳定版的改动时（例如下一次发版前的 `NYATERM_PACKAGE_MANAGER` 支持），就是这种情况。只有当上游的克隆仓库能证明某个稳定版包含该 commit 时，脚本才会把引用改到该版本；否则保留 commit 引用并说明原因——上游发布前会先 squash 再打 tag，tag 通常指向另一个 commit，仅凭 tag 选版可能选到早于该改动的版本。若有 tag 正好指向该 commit，则引用改写为该 tag。若上游已取不到该 commit、或是短 SHA、分支名、其他仓库，一律报错退出，绿色的运行结果不会再掩盖脚本已无法识别的引用。
 
