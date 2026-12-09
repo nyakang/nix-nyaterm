@@ -13,7 +13,7 @@
     #     github:nyakang/nyaterm/main --no-write-lock-file
     #   nix build .#nyaterm --override-input nyaterm-src path:/path/to/nyaterm
     nyaterm-src = {
-      url = "github:nyakang/nyaterm/v2.0.8";
+      url = "github:nyakang/nyaterm/v2.1.0";
       flake = false;
     };
   };
@@ -73,8 +73,11 @@
 
       # Assertions on the built package, so `nix flake check` and
       # `nix build .#checks.<system>.nyaterm` catch a package that lost an
-      # output. The application spawns its helpers from its own directory, so a
-      # missing helper breaks features only at runtime and has to be caught here.
+      # output. `nyaterm` resolves `nyaterm-mcp` from its own directory, so a
+      # renamed or missing binary breaks a feature only at runtime and has to be
+      # caught here. The native protocol components (RDP, VNC, SPICE, Android)
+      # are not part of the package since 2.1.0: the application installs them
+      # from its Plugins UI, so nothing about them can be asserted here.
       checks = forAllSystems (
         system:
         let
@@ -83,16 +86,13 @@
           requiredPaths = [
             "bin/nyaterm"
             "bin/nyaterm-mcp"
-            "bin/nyaterm-rdp-helper"
-            "bin/nyaterm-vnc-helper"
             "share/applications/nyaterm.desktop"
             "share/icons/hicolor/32x32/apps/nyaterm.png"
             "share/icons/hicolor/64x64/apps/nyaterm.png"
             "share/icons/hicolor/128x128/apps/nyaterm.png"
             "share/icons/hicolor/256x256/apps/nyaterm.png"
             "share/icons/hicolor/512x512/apps/nyaterm.png"
-          ]
-          ++ lib.optional (builtins.pathExists "${nyaterm-src}/crates/nyaterm-android-helper/Cargo.toml") "bin/nyaterm-android-helper";
+          ];
         in
         {
           nyaterm = pkgs.runCommand "nyaterm-outputs-check" { } ''

@@ -19,16 +19,16 @@
     "nyaterm-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795331772,
-        "narHash": "sha256-1VyvM1FT07G/odvrUWDm1Rc/72noiGdQVV0yckD7rZg=",
+        "lastModified": 1796459400,
+        "narHash": "sha256-XbUy5A3voZKWaC0ehg4+S/78wIfw8ovwvOJ65hFk4o0=",
         "owner": "nyakang",
         "repo": "nyaterm",
-        "rev": "2179123a1e6a6781ad1de2fa15eef08e340c7afe",
+        "rev": "13013b0b79ca88e1030e358f30e0b0e0994f6460",
         "type": "github"
       },
       "original": {
         "owner": "nyakang",
-        "ref": "v2.0.8",
+        "ref": "v2.1.0",
         "repo": "nyaterm",
         "type": "github"
       }
