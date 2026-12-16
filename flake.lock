@@ -2,11 +2,11 @@
   "nodes": {
     "nixpkgs": {
       "locked": {
-        "lastModified": 1790689126,
-        "narHash": "sha256-ilerN1WLSvF+HMjziC/Wv99J5y02maDH+6hZPwsORKg=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "b4fd65b198c599cbe814fcb9f42d25d021595ec9",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
@@ -19,16 +19,16 @@
     "nyaterm-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1795331772,
-        "narHash": "sha256-1VyvM1FT07G/odvrUWDm1Rc/72noiGdQVV0yckD7rZg=",
+        "lastModified": 1797385209,
+        "narHash": "sha256-tZ26xnzNSZ6DUL9oPooLT2jh0AmCNSuClUC36I+6bXA=",
         "owner": "nyakang",
         "repo": "nyaterm",
-        "rev": "2179123a1e6a6781ad1de2fa15eef08e340c7afe",
+        "rev": "e830c7d3c7714e43d13cb2cbe80be6e220606319",
         "type": "github"
       },
       "original": {
         "owner": "nyakang",
-        "ref": "v2.0.8",
+        "ref": "v2.1.4",
         "repo": "nyaterm",
         "type": "github"
       }
