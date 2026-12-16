@@ -55,6 +55,31 @@ jobs:
       - name: Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@6221693898146dc97e38ad0e013488a16477a4c4 # v9
 
+      # The standard GitHub-hosted runners have 16 GiB RAM, and compiling
+      # `nyaterm-i18n` expands every locale's JSON through `rust_i18n::i18n!`
+      # in a single rustc process, which peaks above 16 GiB and gets killed
+      # (`rustc was terminated by a deadly signal`). The runner image already
+      # has a 3 GiB /swapfile; `fallocate` over an active swap file fails with
+      # "Text file busy", so switch it off first (nothing is paged out at this
+      # point) and recreate it at 24 GiB. `--cores 1` below keeps one rustc
+      # alive at a time, so this is headroom, not a parallel-build budget.
+      - name: Enlarge swap space
+        run: |
+          swapon --show
+          free -h
+          df -h /
+          if swapon --show=NAME --noheadings | grep -qx /swapfile; then
+            sudo swapoff /swapfile
+          fi
+          sudo rm -f /swapfile
+          sudo fallocate -l 24G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          swapon --show
+          free -h
+          df -h /
+
       # actions/checkout configures credentials but no commit identity, and
       # --commit runs `git commit`, so this has to be set explicitly.
       - name: Configure git identity
@@ -141,6 +166,31 @@ jobs:
       - name: Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@6221693898146dc97e38ad0e013488a16477a4c4 # v9
 
+      # The standard GitHub-hosted runners have 16 GiB RAM, and compiling
+      # `nyaterm-i18n` expands every locale's JSON through `rust_i18n::i18n!`
+      # in a single rustc process, which peaks above 16 GiB and gets killed
+      # (`rustc was terminated by a deadly signal`). The runner image already
+      # has a 3 GiB /swapfile; `fallocate` over an active swap file fails with
+      # "Text file busy", so switch it off first (nothing is paged out at this
+      # point) and recreate it at 24 GiB. `--cores 1` below keeps one rustc
+      # alive at a time, so this is headroom, not a parallel-build budget.
+      - name: Enlarge swap space
+        run: |
+          swapon --show
+          free -h
+          df -h /
+          if swapon --show=NAME --noheadings | grep -qx /swapfile; then
+            sudo swapoff /swapfile
+          fi
+          sudo rm -f /swapfile
+          sudo fallocate -l 24G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          swapon --show
+          free -h
+          df -h /
+
       # The output check pulls in the package, so this is the same build users
       # install. It is a cache hit unless the pin moved. `--no-update-lock-file`
       # is what makes this step mean what it says: without it Nix would re-lock a
@@ -188,6 +238,31 @@ jobs:
 
       - name: Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@6221693898146dc97e38ad0e013488a16477a4c4 # v9
+
+      # The standard GitHub-hosted runners have 16 GiB RAM, and compiling
+      # `nyaterm-i18n` expands every locale's JSON through `rust_i18n::i18n!`
+      # in a single rustc process, which peaks above 16 GiB and gets killed
+      # (`rustc was terminated by a deadly signal`). The runner image already
+      # has a 3 GiB /swapfile; `fallocate` over an active swap file fails with
+      # "Text file busy", so switch it off first (nothing is paged out at this
+      # point) and recreate it at 24 GiB. `--cores 1` below keeps one rustc
+      # alive at a time, so this is headroom, not a parallel-build budget.
+      - name: Enlarge swap space
+        run: |
+          swapon --show
+          free -h
+          df -h /
+          if swapon --show=NAME --noheadings | grep -qx /swapfile; then
+            sudo swapoff /swapfile
+          fi
+          sudo rm -f /swapfile
+          sudo fallocate -l 24G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          swapon --show
+          free -h
+          df -h /
 
       # Built here because a PR opened with GITHUB_TOKEN does not trigger the
       # pull_request branch of nix.yml, so that matrix never runs for it. The
