@@ -13,7 +13,7 @@
     #     github:nyakang/nyaterm/main --no-write-lock-file
     #   nix build .#nyaterm --override-input nyaterm-src path:/path/to/nyaterm
     nyaterm-src = {
-      url = "github:nyakang/nyaterm/v2.1.4";
+      url = "github:nyakang/nyaterm/v2.1.6";
       flake = false;
     };
   };
