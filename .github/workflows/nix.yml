@@ -96,6 +96,31 @@ jobs:
       - name: Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@6221693898146dc97e38ad0e013488a16477a4c4 # v9
 
+      # The standard GitHub-hosted runners have 16 GiB RAM, and compiling
+      # `nyaterm-i18n` expands every locale's JSON through `rust_i18n::i18n!`
+      # in a single rustc process, which peaks above 16 GiB and gets killed
+      # (`rustc was terminated by a deadly signal`). The runner image already
+      # has a 3 GiB /swapfile; `fallocate` over an active swap file fails with
+      # "Text file busy", so switch it off first (nothing is paged out at this
+      # point) and recreate it at 24 GiB. `--cores 1` below keeps one rustc
+      # alive at a time, so this is headroom, not a parallel-build budget.
+      - name: Enlarge swap space
+        run: |
+          swapon --show
+          free -h
+          df -h /
+          if swapon --show=NAME --noheadings | grep -qx /swapfile; then
+            sudo swapoff /swapfile
+          fi
+          sudo rm -f /swapfile
+          sudo fallocate -l 24G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          swapon --show
+          free -h
+          df -h /
+
       # Builds the committed pin exactly as users install it; no override, so the
       # locked source and `cargoHash` are what CI proves. `--no-update-lock-file`
       # keeps the revision that is built identical to the one in flake.lock: a
