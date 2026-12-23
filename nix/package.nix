@@ -74,7 +74,7 @@ let
   # same value with the same meaning (the NAR hash of the download staging
   # directory), so scripts/update-upstream.sh adopts it from Nix's report and
   # this stays the one hash to bump on an upstream update.
-  cargoHash = "sha256-v3B+Jqrb65wtxIwtBL5C+N8W+Y81sP1HX87IjuF3GFI=";
+  cargoHash = "sha256-T0H7+s0Rb2040AY0SSWyjuLojBmlPYRBFMaw7eMD8E0=";
   rustPlatform = rust_1_100.packages.stable.rustPlatform;
 in
 rustPlatform.buildRustPackage {
